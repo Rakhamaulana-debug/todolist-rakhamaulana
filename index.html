@@ -1,0 +1,420 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Hub - Classroom Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=Press+Start+2P&display=swap');
+        
+        :root {
+            --pacman: #FFFF00;
+            --maze-blue: #2121DE;
+            --ghost-red: #FF0000;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #000;
+            color: white;
+            overflow: hidden;
+        }
+
+        .arcade-font { font-family: 'Press Start 2P', cursive; }
+
+        /* Latar Belakang Bergerak */
+        .bg-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #ffb8ae;
+            border-radius: 50%;
+            animation: move-left 20s linear infinite;
+        }
+
+        @keyframes move-left {
+            from { transform: translateX(110vw); }
+            to { transform: translateX(-10vw); }
+        }
+
+        .glass {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(12px);
+            border: 2px solid var(--maze-blue);
+        }
+
+        .active-nav {
+            background: rgba(33, 33, 222, 0.2);
+            color: var(--pacman);
+            border-left: 4px solid var(--pacman);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--maze-blue); border-radius: 10px; }
+
+        /* Animasi Transisi */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .submission-card {
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        .submission-card:hover { border-color: var(--pacman); }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div class="bg-layer" id="bg-elements"></div>
+
+    <!-- LOGIN PAGE -->
+    <div id="login-page" class="fixed inset-0 flex items-center justify-center z-[100] bg-black">
+        <div class="glass p-10 rounded-2xl w-full max-w-md text-center border-4">
+            <div class="w-16 h-16 bg-yellow-400 rounded-full mx-auto mb-6 flex items-center justify-center overflow-hidden">
+                <div class="w-full h-full bg-black" style="clip-path: polygon(100% 50%, 50% 50%, 100% 20%, 100% 80%);"></div>
+            </div>
+            <h1 class="arcade-font text-lg text-yellow-400 mb-6 tracking-tighter">TASK HUB LOGIN</h1>
+            <form id="login-form" class="space-y-4 text-left">
+                <input type="text" id="username" class="w-full bg-black border-2 border-gray-800 p-4 rounded-xl text-white outline-none focus:border-yellow-400" placeholder="Username" required>
+                <input type="password" id="password" class="w-full bg-black border-2 border-gray-800 p-4 rounded-xl text-white outline-none focus:border-yellow-400" placeholder="Password" required>
+                <button type="submit" class="w-full bg-yellow-400 text-black font-black py-4 rounded-xl arcade-font text-[10px] hover:scale-105 transition">START GAME</button>
+            </form>
+            <p id="login-error" class="text-red-500 text-[10px] mt-4 hidden arcade-font">AKSES DITOLAK!</p>
+        </div>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div id="main-app" class="hidden h-screen flex overflow-hidden">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-64 glass border-r border-blue-900 flex flex-col">
+            <div class="p-6 border-b border-blue-900">
+                <h2 class="arcade-font text-[10px] text-yellow-400">RAKHA CLASS</h2>
+                <p class="text-[8px] text-gray-500 mt-2 uppercase tracking-widest">Admin Dashboard</p>
+            </div>
+            <nav class="flex-grow py-4">
+                <button onclick="changeView('dashboard')" id="nav-dashboard" class="w-full text-left px-6 py-4 flex items-center space-x-3 active-nav transition-all">
+                    <span class="arcade-font text-[8px]">DASHBOARD</span>
+                </button>
+                <button onclick="changeView('tugas')" id="nav-tugas" class="w-full text-left px-6 py-4 flex items-center space-x-3 text-gray-500 hover:text-white transition-all">
+                    <span class="arcade-font text-[8px]">TUGAS</span>
+                </button>
+                <button onclick="changeView('riwayat')" id="nav-riwayat" class="w-full text-left px-6 py-4 flex items-center space-x-3 text-gray-500 hover:text-white transition-all">
+                    <span class="arcade-font text-[8px]">RIWAYAT</span>
+                </button>
+            </nav>
+            <div class="p-4">
+                <button onclick="location.reload()" class="w-full p-4 border border-red-900 text-red-500 rounded-xl text-[8px] arcade-font hover:bg-red-900/20">LOGOUT</button>
+            </div>
+        </aside>
+
+        <!-- CONTENT AREA -->
+        <main class="flex-grow overflow-y-auto custom-scrollbar p-8">
+            
+            <!-- VIEW: DASHBOARD -->
+            <div id="view-dashboard" class="view-sec space-y-8 fade-in">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-3xl font-extrabold text-white">Ringkasan Kelas</h1>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass p-6 rounded-2xl border-l-4 border-blue-600">
+                        <p class="text-[10px] arcade-font text-blue-400 mb-2">TOTAL TUGAS</p>
+                        <h3 id="stat-total" class="text-4xl font-bold">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl border-l-4 border-red-600">
+                        <p class="text-[10px] arcade-font text-red-500 mb-2">BELUM SELESAI</p>
+                        <h3 id="stat-pending" class="text-4xl font-bold">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl border-l-4 border-green-600">
+                        <p class="text-[10px] arcade-font text-green-500 mb-2">SELESAI</p>
+                        <h3 id="stat-completed" class="text-4xl font-bold">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: LIST TUGAS -->
+            <div id="view-tugas" class="view-sec hidden space-y-6 fade-in">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-3xl font-extrabold">Daftar Tugas</h1>
+                    <button onclick="openModal('modal-add')" class="bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded-xl arcade-font text-[8px]">+ BUAT TUGAS</button>
+                </div>
+                <div id="task-list" class="grid grid-cols-1 gap-4">
+                    <!-- Tasks will be injected here -->
+                </div>
+            </div>
+
+            <!-- VIEW: DETAIL TUGAS (WORK AREA) -->
+            <div id="view-detail" class="view-sec hidden space-y-6 fade-in">
+                <button onclick="changeView('tugas')" class="text-blue-400 text-sm flex items-center space-x-2 hover:underline">
+                    <span>← Kembali ke Daftar</span>
+                </button>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Instruksi Tugas -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="glass p-8 rounded-3xl">
+                            <div class="flex justify-between items-start mb-4">
+                                <h1 id="detail-title" class="text-3xl font-bold">Judul Tugas</h1>
+                                <span id="detail-deadline" class="text-xs text-red-400 font-bold uppercase tracking-widest">Tenggat: -</span>
+                            </div>
+                            <p class="text-gray-400 text-sm leading-relaxed mb-6">Silakan kerjakan tugas ini dengan jujur. Anda dapat melampirkan teks, foto, atau video sebagai bukti pekerjaan.</p>
+                            <div class="p-4 bg-blue-900/20 rounded-xl border border-blue-900">
+                                <p class="text-xs text-blue-400 font-bold mb-2">Instruksi:</p>
+                                <p class="text-sm italic">"Pastikan file yang diunggah terlihat jelas dan sesuai dengan topik."</p>
+                            </div>
+                        </div>
+
+                        <!-- Editor Jawaban -->
+                        <div class="glass p-8 rounded-3xl space-y-4">
+                            <h3 class="font-bold text-lg">Jawaban Anda</h3>
+                            <textarea id="answer-text" class="w-full bg-black border-2 border-gray-800 p-6 rounded-2xl text-sm min-h-[200px] outline-none focus:border-blue-600 transition" placeholder="Ketikkan jawaban Anda di sini..."></textarea>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="submission-card p-4 rounded-xl text-center">
+                                    <input type="file" id="file-input" class="hidden" accept="image/*,video/*" onchange="handleFile(event)">
+                                    <label for="file-input" class="cursor-pointer block">
+                                        <div class="text-2xl mb-2">📁</div>
+                                        <p class="text-[10px] font-bold text-gray-500 uppercase">Lampirkan Foto/Video</p>
+                                    </label>
+                                </div>
+                                <div id="preview-area" class="submission-card p-4 rounded-xl flex items-center justify-center relative overflow-hidden hidden">
+                                    <button onclick="clearFile()" class="absolute top-1 right-1 bg-red-600 text-[8px] p-1 rounded">X</button>
+                                    <div id="file-display" class="w-full h-full flex items-center justify-center text-[10px] text-blue-400 truncate px-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Penyerahan -->
+                    <div class="space-y-6">
+                        <div class="glass p-8 rounded-3xl sticky top-8">
+                            <h3 class="font-bold text-xl mb-4">Status Tugas</h3>
+                            <div id="status-badge" class="bg-gray-800 text-gray-400 text-[10px] arcade-font py-2 rounded-lg text-center mb-6">BELUM DIKIRIM</div>
+                            <button id="btn-submit" onclick="submitWork()" class="w-full bg-yellow-400 text-black font-black py-5 rounded-2xl arcade-font text-[10px] hover:scale-[1.02] transition">SERAHKAN</button>
+                            <p class="text-[9px] text-gray-500 mt-4 text-center italic">Tugas yang sudah diserahkan tidak dapat diubah tanpa izin admin.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: RIWAYAT -->
+            <div id="view-riwayat" class="view-sec hidden space-y-6 fade-in">
+                <h1 class="text-3xl font-extrabold">Riwayat Penyerahan</h1>
+                <div id="history-list" class="space-y-4">
+                    <!-- History entries -->
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL: ADD TASK -->
+    <div id="modal-add" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-[110] p-4">
+        <div class="glass p-8 rounded-3xl w-full max-w-lg space-y-6">
+            <h2 class="arcade-font text-sm text-blue-400">BUAT TUGAS BARU</h2>
+            <div class="space-y-4">
+                <input type="text" id="new-task-title" class="w-full bg-black border-2 border-gray-800 p-4 rounded-xl outline-none" placeholder="Judul Tugas">
+                <input type="datetime-local" id="new-task-deadline" class="w-full bg-black border-2 border-gray-800 p-4 rounded-xl outline-none">
+            </div>
+            <div class="flex space-x-3">
+                <button onclick="closeModal('modal-add')" class="flex-grow p-4 border border-gray-800 rounded-xl text-xs font-bold">BATAL</button>
+                <button onclick="addTask()" class="flex-grow p-4 bg-blue-600 rounded-xl text-xs font-bold">POSTING</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CRED = { u: 'rakha', p: '229' };
+        let state = {
+            tasks: JSON.parse(localStorage.getItem('class_tasks')) || [],
+            submissions: JSON.parse(localStorage.getItem('class_subs')) || [],
+            activeTaskId: null,
+            currentFile: null
+        };
+
+        // UI Helpers
+        const changeView = (view) => {
+            document.querySelectorAll('.view-sec').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${view}`).classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-nav', 'text-white'));
+            document.getElementById(`nav-${view === 'detail' ? 'tugas' : view}`).classList.add('active-nav');
+            
+            render();
+        };
+
+        const openModal = (id) => document.getElementById(id).classList.replace('hidden', 'flex');
+        const closeModal = (id) => document.getElementById(id).classList.replace('flex', 'hidden');
+
+        // Logic: Login
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (document.getElementById('username').value === CRED.u && document.getElementById('password').value === CRED.p) {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('main-app').classList.remove('hidden');
+                initBg();
+                render();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        });
+
+        // Logic: Task Management
+        function addTask() {
+            const title = document.getElementById('new-task-title').value;
+            const deadline = document.getElementById('new-task-deadline').value;
+            if (title && deadline) {
+                state.tasks.unshift({ id: Date.now(), title, deadline, createdAt: new Date() });
+                save();
+                closeModal('modal-add');
+                document.getElementById('new-task-title').value = '';
+            }
+        }
+
+        window.openTask = (id) => {
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) return;
+            state.activeTaskId = id;
+            
+            document.getElementById('detail-title').innerText = task.title;
+            document.getElementById('detail-deadline').innerText = `Tenggat: ${new Date(task.deadline).toLocaleString('id-ID')}`;
+            
+            // Check if already submitted
+            const sub = state.submissions.find(s => s.taskId === id);
+            const btn = document.getElementById('btn-submit');
+            const badge = document.getElementById('status-badge');
+            const area = document.getElementById('answer-text');
+
+            if (sub) {
+                badge.innerText = "SUDAH DISERAHKAN";
+                badge.className = "bg-green-900/50 text-green-400 text-[10px] arcade-font py-2 rounded-lg text-center mb-6";
+                btn.disabled = true;
+                btn.innerText = "TERKIRIM";
+                btn.className = "w-full bg-gray-800 text-gray-500 py-5 rounded-2xl arcade-font text-[10px] cursor-not-allowed";
+                area.value = sub.answer;
+                area.disabled = true;
+            } else {
+                badge.innerText = "BELUM DIKIRIM";
+                badge.className = "bg-gray-800 text-gray-400 text-[10px] arcade-font py-2 rounded-lg text-center mb-6";
+                btn.disabled = false;
+                btn.innerText = "SERAHKAN";
+                btn.className = "w-full bg-yellow-400 text-black font-black py-5 rounded-2xl arcade-font text-[10px] hover:scale-[1.02] transition";
+                area.value = "";
+                area.disabled = false;
+            }
+
+            changeView('detail');
+        };
+
+        // Logic: File Handling
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (file) {
+                state.currentFile = file.name;
+                document.getElementById('preview-area').classList.remove('hidden');
+                document.getElementById('file-display').innerText = file.name;
+            }
+        }
+
+        function clearFile() {
+            state.currentFile = null;
+            document.getElementById('preview-area').classList.add('hidden');
+            document.getElementById('file-input').value = '';
+        }
+
+        // Logic: Submission
+        function submitWork() {
+            const answer = document.getElementById('answer-text').value;
+            if (!answer) return alert("Jawaban tidak boleh kosong!");
+
+            const sub = {
+                id: Date.now(),
+                taskId: state.activeTaskId,
+                taskTitle: state.tasks.find(t => t.id === state.activeTaskId).title,
+                answer,
+                fileName: state.currentFile,
+                submittedAt: new Date()
+            };
+
+            state.submissions.unshift(sub);
+            save();
+            changeView('riwayat');
+        }
+
+        function save() {
+            localStorage.setItem('class_tasks', JSON.stringify(state.tasks));
+            localStorage.setItem('class_subs', JSON.stringify(state.submissions));
+            render();
+        }
+
+        function render() {
+            const total = state.tasks.length;
+            const completed = state.submissions.length;
+            
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-pending').innerText = total - completed;
+            document.getElementById('stat-completed').innerText = completed;
+
+            // Render Task List
+            document.getElementById('task-list').innerHTML = state.tasks.map(t => {
+                const isDone = state.submissions.find(s => s.taskId === t.id);
+                return `
+                <div onclick="openTask(${t.id})" class="glass p-6 rounded-2xl flex items-center justify-between cursor-pointer hover:border-yellow-400 transition-all group">
+                    <div class="flex items-center space-x-6">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center ${isDone ? 'bg-green-600/20 text-green-500' : 'bg-blue-600/20 text-blue-500'}">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-lg group-hover:text-yellow-400">${t.title}</h4>
+                            <p class="text-[10px] arcade-font text-gray-500 mt-1">DEADLINE: ${new Date(t.deadline).toLocaleString()}</p>
+                        </div>
+                    </div>
+                    ${isDone ? '<span class="text-[8px] arcade-font text-green-500">DISERAHKAN</span>' : '<span class="text-[8px] arcade-font text-red-500">DITUGASKAN</span>'}
+                </div>
+                `;
+            }).join('');
+
+            // Render History
+            document.getElementById('history-list').innerHTML = state.submissions.map(s => `
+                <div class="glass p-6 rounded-2xl flex items-center justify-between border-green-900/50">
+                    <div>
+                        <h5 class="font-bold text-green-400">${s.taskTitle}</h5>
+                        <p class="text-[10px] text-gray-500 mt-1">DISERAHKAN PADA: ${new Date(s.submittedAt).toLocaleString()}</p>
+                        ${s.fileName ? `<p class="text-[9px] text-blue-400 mt-2 italic">📎 ${s.fileName}</p>` : ''}
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[8px] arcade-font text-green-500">SUCCESS</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function initBg() {
+            const container = document.getElementById('bg-elements');
+            for(let i=0; i<50; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.style.top = Math.random() * 100 + 'vh';
+                dot.style.left = Math.random() * 100 + 'vw';
+                dot.style.animationDelay = Math.random() * 20 + 's';
+                container.appendChild(dot);
+            }
+        }
+    </script>
+</body>
+</html>
+
+```
